@@ -39,9 +39,27 @@ async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mou
   player.setAttribute("x-webkit-airplay", "allow"); // آيفون
   player.style.cssText = "width:100%;border-radius:12px;background:#000";
 
-  const button = document.createElement("google-cast-launcher");
-  button.style.cssText = "display:block;width:36px;height:36px;margin:8px auto;cursor:pointer;--connected-color:#4da3ff;--disconnected-color:#fff";
-  mount.append(player, button);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Cast to TV / العرض على التلفزيون";
+  button.style.cssText = "display:block;width:100%;margin:10px 0;padding:12px;border:0;border-radius:10px;background:#fff;color:#000;font:700 14px inherit;font-family:inherit;cursor:pointer";
+  const note = document.createElement("p");
+  note.setAttribute("role", "status");
+  button.onclick = async () => {
+    note.textContent = "";
+    if (!(await castReady)) {
+      note.textContent = "الكاست غير متوفر بهذا المتصفح. افتح الموقع بـ Google Chrome.";
+      return;
+    }
+    const ctx = cast.framework.CastContext.getInstance();
+    try {
+      if (ctx.getCurrentSession()) await sendCurrent();
+      else await ctx.requestSession();
+    } catch (e) {
+      if (e !== "cancel") note.textContent = "ما تم الاتصال (" + e + "). تأكد الموبايل والتلفزيون على نفس الواي فاي.";
+    }
+  };
+  mount.append(player, button, note);
   player.onerror = () => {
     const msg = document.createElement("p");
     msg.textContent = "المتصفح ما كدر يشغل هاي الصيغة. جرّب جودة ثانية أو حمّل الفيلم.";
