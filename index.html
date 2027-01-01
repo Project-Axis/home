@@ -162,12 +162,14 @@ footer{margin-top:34px;text-align:center;color:var(--dim);font-size:12px;letter-
       <button id="go" class="btn" type="submit">عرض التفاصيل</button>
     </form>
     <div id="st" role="status" aria-live="polite"></div>
+    <div id="player"></div>
     <div id="out"></div>
   </section>
 
   <footer>ProjectAxis · مشروع غير رسمي</footer>
 </main>
 
+<script src="player.js"></script>
 <script>
 /*PURE*/
 const API = "https://cinemana.shabakaty.cc/api/android/";
@@ -415,6 +417,7 @@ function probe(url) {
 $("f").addEventListener("submit", async ev => {
   ev.preventDefault();
   const out = $("out"), go = $("go"); out.replaceChildren();
+  $("player").replaceChildren();
   const id = ($("u").value.match(/\d+/g) || []).sort((a, b) => b.length - a.length)[0] || "";
   if (id.length < 4) return status("ما لكيت رقم الفيلم بالرابط.", true);
   status("جاري الجلب..."); go.disabled = true;
@@ -449,6 +452,12 @@ $("f").addEventListener("submit", async ev => {
         const btn = el("button", { className: "mini", type: "button", textContent: "تحميل الفيلم" });
         const card = mkCard(labelOf(v), (v.sub ? v.sub + " · " : "") + v.ext.toUpperCase(), btn);
         btn.onclick = () => saveVideo(v, title, card, btn);
+        const watch = el("button", { className: "mini", type: "button", textContent: "شاهد", onclick: () => {
+          const s = subs.find(x => x.ext !== "ass");
+          const type = v.ext === "mkv" ? "video/x-matroska" : v.ext === "webm" ? "video/webm" : "video/mp4";
+          showPlayer({ video: v.url, type, subtitle: s && s.url, title, mount: $("player") });
+        } });
+        card.insertBefore(watch, btn);
         return { v, card };
       });
       const sync = () => {
