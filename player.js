@@ -1,3 +1,6 @@
+// الاستخدام: <script src="player.js"></script>
+// ثم: showPlayer({ video: videoUrl, subtitle: vttOrSrtUrl, title: "اسم الفيلم", mount: element })
+
 const castReady = new Promise((resolve) => {
   window.__onGCastApiAvailable = (ok) => {
     if (ok) {
@@ -71,7 +74,7 @@ function extras(video, type) {
   return box;
 }
 
-async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mount = document.body }) {
+async function showPlayer({ video, type = "video/mp4", subtitle, subtitleIsVtt = false, title = "", mount = document.body }) {
   mount.innerHTML = "";
 
   const player = document.createElement("video");
@@ -137,9 +140,9 @@ async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mou
     const request = new chrome.cast.media.LoadRequest(info);
 
     // التلفزيون يحتاج رابط VTT حقيقي (https + CORS)، وليس blob
-    if (subtitle && /\.vtt(\?|$)/i.test(subtitle)) {
+    if (subtitle && (subtitleIsVtt || /\.vtt(\?|$)/i.test(subtitle))) {
       const t = new chrome.cast.media.Track(1, chrome.cast.media.TrackType.TEXT);
-      t.trackContentId = subtitle;
+      t.trackContentId = new URL(subtitle, location.href).href;
       t.trackContentType = "text/vtt";
       t.subtype = chrome.cast.media.TextTrackType.SUBTITLES;
       t.language = "ar";
@@ -156,8 +159,9 @@ async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mou
     player.pause();
     try {
       await session.loadMedia(request);
+      note.textContent = info.tracks ? "انرسل للتلفزيون ويا الترجمة." : "انرسل بدون ترجمة (ماكو ملف VTT).";
     } catch (e) {
-      console.warn("فشل الإرسال للتلفزيون", e);
+      note.textContent = "فشل الإرسال: " + (e && e.code || e);
     }
   }
 
