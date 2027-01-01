@@ -1,6 +1,3 @@
-// الاستخدام: <script src="player.js"></script>
-// ثم: showPlayer({ video: videoUrl, subtitle: vttOrSrtUrl, title: "اسم الفيلم", mount: element })
-
 const castReady = new Promise((resolve) => {
   window.__onGCastApiAvailable = (ok) => {
     if (ok) {
@@ -28,6 +25,51 @@ async function toVttBlob(url) {
 }
 
 let sendCurrent = null, listening = false;
+
+const prefs = { size: 100, bg: "#000000b3" };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem("cc-style"))); } catch (e) {}
+const cueStyle = document.head.appendChild(document.createElement("style"));
+function applyCue() {
+  cueStyle.textContent = `#player video::cue{font-size:${prefs.size}%;background-color:${prefs.bg};color:#fff}`;
+  try { localStorage.setItem("cc-style", JSON.stringify(prefs)); } catch (e) {}
+}
+applyCue();
+
+function extras(video, type) {
+  const box = document.createElement("div");
+  box.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0";
+  const css = "padding:10px;border-radius:10px;border:1px solid #555;background:#111;color:#fff;font:inherit;cursor:pointer";
+  const btn = (text, onclick) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick });
+    b.style.cssText = css + ";flex:1";
+    box.append(b);
+    return b;
+  };
+  const url = new URL(video, location.href);
+  if (/Android/i.test(navigator.userAgent)) {
+    btn("فتح بتطبيق آخر", () => {
+      location.href = `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.slice(0, -1)};action=android.intent.action.VIEW;type=${type};end`;
+    });
+  } else if (navigator.share) {
+    btn("مشاركة / فتح بتطبيق", () => navigator.share({ url: url.href }).catch(() => {}));
+  }
+  const copy = btn("نسخ الرابط", async () => {
+    try { await navigator.clipboard.writeText(url.href); copy.textContent = "انتسخ ✓"; }
+    catch (e) { prompt("انسخ الرابط", url.href); }
+  });
+  const select = (label, key, options) => {
+    const s = document.createElement("select");
+    s.setAttribute("aria-label", label);
+    s.style.cssText = css + ";flex:1";
+    options.forEach(([name, value]) => s.add(new Option(label + ": " + name, value)));
+    s.value = prefs[key];
+    s.onchange = () => { prefs[key] = s.value; applyCue(); };
+    box.append(s);
+  };
+  select("حجم الترجمة", "size", [["صغير", 75], ["عادي", 100], ["كبير", 140], ["كبير جداً", 180]]);
+  select("الخلفية", "bg", [["بدون", "#00000000"], ["أسود شفاف", "#000000b3"], ["أسود", "#000000ff"], ["أزرق", "#0b3d91cc"], ["رمادي", "#555555cc"]]);
+  return box;
+}
 
 async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mount = document.body }) {
   mount.innerHTML = "";
@@ -59,7 +101,7 @@ async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mou
       if (e !== "cancel") note.textContent = "ما تم الاتصال (" + e + "). تأكد الموبايل والتلفزيون على نفس الواي فاي.";
     }
   };
-  mount.append(player, button, note);
+  mount.append(player, button, note, extras(video, type));
   player.onerror = () => {
     const msg = document.createElement("p");
     msg.textContent = "المتصفح ما كدر يشغل هاي الصيغة. جرّب جودة ثانية أو حمّل الفيلم.";
@@ -103,6 +145,11 @@ async function showPlayer({ video, type = "video/mp4", subtitle, title = "", mou
       t.language = "ar";
       info.tracks = [t];
       request.activeTrackIds = [1];
+      const style = new chrome.cast.media.TextTrackStyle();
+      style.fontScale = prefs.size / 100;
+      style.foregroundColor = "#FFFFFFFF";
+      style.backgroundColor = prefs.bg.toUpperCase();
+      info.textTrackStyle = style;
     }
 
     request.currentTime = player.currentTime;
